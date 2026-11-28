@@ -191,10 +191,10 @@ async fn main_loop(
     url: &str,
     target_device: &str,
 ) -> Result<(), Box<dyn Error>> {
-    let mut sys = System::new();
-    let mut components = Components::new_with_refreshed_list();
-    let mut networks = Networks::new_with_refreshed_list();
-    let mut disks = Disks::new_with_refreshed_list();
+    let mut sys = System::new()?;
+    let mut components = Components::new_with_refreshed_list()?;
+    let mut networks = Networks::new_with_refreshed_list()?;
+    let mut disks = Disks::new_with_refreshed_list()?;
     let pid = sysinfo::get_current_pid().expect("Failed to get PID");
 
     let mut last_time = Instant::now();
@@ -231,18 +231,19 @@ async fn main_loop(
         for cpu in sys.cpus() {
             sysinfo_cpu_usage
                 .with_label_values(&[cpu.name()])
-                .set(cpu.cpu_usage() as f64);
+                .set(cpu.usage() as f64);
         }
         sys.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
         sysinfo_memory_total_bytes.set(sys.total_memory() as f64);
         sysinfo_memory_used_bytes.set(sys.used_memory() as f64);
         networks.refresh(true);
         for (interface_name, data) in &networks {
+            let interface_name = interface_name.to_string_lossy();
             sysinfo_network_bytes_sent
-                .with_label_values(&[interface_name])
+                .with_label_values(&[interface_name.as_ref()])
                 .inc_by(data.transmitted() as f64);
             sysinfo_network_bytes_received
-                .with_label_values(&[interface_name])
+                .with_label_values(&[interface_name.as_ref()])
                 .inc_by(data.received() as f64);
         }
         disks.refresh_specifics(true, DiskRefreshKind::everything());
